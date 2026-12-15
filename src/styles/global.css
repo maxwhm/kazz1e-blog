@@ -4,24 +4,60 @@
   License MIT: https://github.com/HermanMartinus/bearblog/blob/master/LICENSE.md
  */
 
-:root {
-	--accent: #2337ff;
-	--accent-dark: #000d8a;
-	--black: 15, 18, 25;
-	--gray: 96, 115, 159;
-	--gray-light: 229, 233, 240;
-	--gray-dark: 34, 41, 57;
-	--gray-gradient: rgba(var(--gray-light), 50%), #fff;
+:root,
+html[data-theme='dark'] {
+	--bg: #08090c;
+	--surface: #131418;
+	--surface-hover: #1f2123;
+	--border: #24262c;
+	--code-bg: #0b0c0f;
+	--accent: #747bff;
+	--accent-dark: #5a52e0;
+	--black: 240, 243, 247;
+	--gray: 142, 142, 142;
+	--gray-light: 31, 33, 35;
+	--gray-dark: 201, 209, 217;
+	--gray-gradient: #08090c, #08090c;
 	--box-shadow:
-		0 2px 6px rgba(var(--gray), 25%), 0 8px 24px rgba(var(--gray), 33%),
-		0 16px 32px rgba(var(--gray), 33%);
+		0 0 0 1px rgba(255, 255, 255, 0.06), 0 8px 24px rgba(0, 0, 0, 0.45);
+	--purple: #747bff;
+	--gradient-start: #4f8cff;
+	--gradient-middle: #a084e8;
+	--gradient-end: #f7b267;
+	--text-bg: #1a0430;
+}
+html[data-theme='light'] {
+	--bg: #f5f7fa;
+	--surface: #ffffff;
+	--surface-hover: #f0f4fa;
+	--border: #e3e8f0;
+	--code-bg: #eef1f6;
+	--accent: #6c63ff;
+	--accent-dark: #5a52e0;
+	--black: 34, 40, 49;
+	--gray: 108, 117, 125;
+	--gray-light: 227, 232, 240;
+	--gray-dark: 55, 65, 81;
+	--gray-gradient: #f5f7fa, #f5f7fa;
+	--box-shadow:
+		0 0 0 1px rgba(34, 40, 49, 0.06), 0 8px 24px rgba(34, 40, 49, 0.08);
+	--purple: #6c63ff;
+	--gradient-start: #4f8cff;
+	--gradient-middle: #a084e8;
+	--gradient-end: #f7b267;
+	--text-bg: #e3e8f0;
+}
+html {
+	background-color: var(--bg);
 }
 body {
 	font-family: var(--font-atkinson);
 	margin: 0;
 	padding: 0;
 	text-align: left;
-	background: linear-gradient(var(--gray-gradient)) no-repeat;
+	background-color: var(--bg);
+	background-image: linear-gradient(var(--gray-gradient));
+	background-repeat: no-repeat;
 	background-size: 100% 600px;
 	word-wrap: break-word;
 	overflow-wrap: break-word;
@@ -91,14 +127,19 @@ img {
 	height: auto;
 	border-radius: 8px;
 }
+::selection {
+	background: rgba(88, 166, 255, 0.3);
+}
 code {
 	padding: 2px 5px;
 	background-color: rgb(var(--gray-light));
-	border-radius: 2px;
+	border-radius: 4px;
 }
 pre {
 	padding: 1.5em;
 	border-radius: 8px;
+	border: 1px solid var(--border);
+	background-color: var(--code-bg);
 }
 pre > code {
 	all: unset;
@@ -138,4 +179,22 @@ hr {
 	clip-path: inset(50%);
 	/* added line to stop words getting smushed together (as they go onto separate lines and some screen readers do not understand line feeds as a space */
 	white-space: nowrap;
+}
+
+html.theme-transition *,
+html.theme-transition *::before,
+html.theme-transition *::after {
+	transition:
+		background-color 0.35s ease,
+		border-color 0.35s ease,
+		color 0.35s ease,
+		fill 0.35s ease,
+		stroke 0.35s ease !important;
+}
+@media (prefers-reduced-motion: reduce) {
+	html.theme-transition *,
+	html.theme-transition *::before,
+	html.theme-transition *::after {
+		transition: none !important;
+	}
 }

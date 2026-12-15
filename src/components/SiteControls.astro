@@ -1,0 +1,28 @@
+---
+import LanguageToggle from './LanguageToggle.astro';
+import ThemeToggle from './ThemeToggle.astro';
+---
+
+<div class="site-controls">
+	<LanguageToggle />
+	<ThemeToggle />
+</div>
+
+<style>
+	.site-controls {
+		position: fixed;
+		top: 12px;
+		right: 16px;
+		z-index: 100;
+		display: flex;
+		align-items: center;
+		gap: 8px;
+	}
+	@media (max-width: 620px) {
+		.site-controls {
+			top: 10px;
+			right: 12px;
+			gap: 6px;
+		}
+	}
+</style>
