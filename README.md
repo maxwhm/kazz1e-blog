@@ -1,63 +1,88 @@
-# Astro Starter Kit: Blog
+# vue-blog
 
-```sh
-npm create astro@latest -- --template blog
+KaZz1e 个人博客的 Vue 3 版本，使用 Vue 3 + TypeScript + Vite 构建。整体为极简原创风格：全局样式与内联 SVG 图标均为手写原创，未复制任何第三方站点代码或图标库。
+
+当前已实现全部页面功能：
+
+- 首页 `/`：站点标题与简介、信息标签列表、GitHub / Bilibili 外链、近一年贡献摘要与随主题切换的贡献贪吃蛇图、按日期倒序的最近文章列表。
+- 文章列表 `/blog`：按日期倒序展示全部文章（标题、日期、阅读时长、摘要）。站内搜索由顶栏放大镜按钮打开弹窗完成（匹配标题、摘要、正文，大小写不敏感）。
+- 文章详情 `/blog/:slug`：`marked` 渲染正文，右侧/底部「标题大纲」（由 `extractOutline` 为 h2–h4 生成锚点），页面标题随文章更新；未知 slug 显示 404 提示并可返回首页。
+- 标签页 `/tags`：按标签首次出现顺序分组，组内文章按日期倒序，显示每组文章数。
+- 关于页 `/about`：个人简介、信息标签与外部链接。
+- 页面切换使用淡入淡出过渡；语言切换 300ms 淡出后切换全部文案；主题切换带过渡并持久化。
+
+Angular 版与 Astro 版作为旧版本保留在上级目录的 `../angular-blog` 与 `../`。
+
+## 运行
+
+环境：Node.js v24.11.1、npm 11。
+
+```bash
+npm install       # 安装依赖
+npm run dev       # 本地开发，Vite 默认端口 5173
+npm run build     # 类型检查并构建，产物输出到 dist/
+npm run preview   # 预览构建产物
+npm run typecheck # 仅执行 vue-tsc 类型检查
+npm test          # Vitest（jsdom 环境）
 ```
 
-> 🧑‍🚀 **Seasoned astronaut?** Delete this file. Have fun!
+### 依赖版本说明
 
-Features:
+- 运行依赖：`vue` 3.5.x、`vue-router` 4.6.x、`marked` 18.x。
+- 开发依赖：`vite` 8.x、`@vitejs/plugin-vue` 6.x、`typescript` ~5.9.3、`vue-tsc` 3.x、`vitest` 5.x、`@vue/test-utils` 2.x、`@types/node` 24.x、`jsdom` 29.x。
+- `vue-router` 选用 4.x 最新稳定版（`4.6.5`），使用标准的 `createRouter` / `createWebHistory` API。
+- `typescript` 固定为 `~5.9.3`，以保证与 `vue-tsc` 3.x 的兼容性（未采用最新的 TypeScript 7）。
+- `jsdom` 选用 29.x（`29.1.1`）：jsdom 30.x / 31.x 的 `engines` 要求 Node `^22.22.2 || ^24.15.0 || >=26.0.0`，当前环境 Node 24.11.1 不满足，因此选用满足 Node `>=24` 的最新稳定版。升级 Node 至 24.15+ 后可直接改用 `jsdom@^31`。
+- `@vue/test-utils` 2.6.0 的传递依赖 `js-beautify -> nopt/abbrev` 声明了 Node `^24.15.0`，因此在 Node 24.11.1 下 `npm install` 可能打印 `EBADENGINE` 警告；不影响安装、构建与测试。
 
-- ✅ Minimal styling (make it your own!)
-- ✅ 100/100 Lighthouse performance
-- ✅ SEO-friendly with canonical URLs and Open Graph data
-- ✅ Sitemap support
-- ✅ RSS Feed support
-- ✅ Markdown & MDX support
-
-## 🚀 Project Structure
-
-Inside of your Astro project, you'll see the following folders and files:
+## 目录结构
 
 ```text
-├── public/
-├── src/
-│   ├── assets/
-│   ├── components/
-│   ├── content/
-│   ├── layouts/
-│   └── pages/
-├── astro.config.mjs
-├── README.md
-├── package.json
-└── tsconfig.json
+vue-blog/
+├─ public/
+│  ├─ avatar.jpg          # 头像（同时作为站点 favicon）
+│  ├─ snake-Dark.svg      # 暗色贡献图
+│  └─ snake-Light.svg     # 亮色贡献图
+├─ src/
+│  ├─ __tests__/          # i18n / useTheme / useLanguage / App 外壳 / postSearch / tags / markdown / 页面测试
+│  ├─ composables/
+│  │  ├─ useTheme.ts      # 主题单例：localStorage、系统偏好、过渡类
+│  │  └─ useLanguage.ts   # 语言单例：淡入淡出切换、t()、formatDate()
+│  ├─ content/
+│  │  └─ posts.ts         # 文章与站点数据
+│  ├─ core/
+│  │  ├─ i18n.ts          # zh / en 字典与 TranslationKey
+│  │  ├─ markdown.ts      # 为 h2–h4 生成 id 并提取标题大纲
+│  │  ├─ postSearch.ts    # 文章搜索与日期倒序
+│  │  └─ tags.ts          # 按标签分组文章
+│  ├─ pages/              # HomeView / BlogListView / PostView / TagsView / AboutView
+│  ├─ router/
+│  │  └─ index.ts         # 路由表与 scrollBehavior
+│  ├─ App.vue             # 顶栏、主内容区、页脚外壳
+│  ├─ main.ts             # 应用入口
+│  ├─ styles.css          # 主题变量、排版、外壳与过渡样式
+│  └─ vite-env.d.ts
+├─ index.html
+├─ package.json
+├─ tsconfig.json
+├─ tsconfig.app.json
+├─ tsconfig.node.json
+├─ vite.config.ts
+└─ README.md
 ```
 
-Astro looks for `.astro` or `.md` files in the `src/pages/` directory. Each page is exposed as a route based on its file name.
+## 内容编辑
 
-There's nothing special about `src/components/`, but that's where we like to put any Astro/React/Vue/Svelte/Preact components.
+所有文章与站点信息集中在 `src/content/posts.ts`：
 
-The `src/content/` directory contains "collections" of related Markdown and MDX documents. Use `getCollection()` to retrieve posts from `src/content/blog/`, and type-check your frontmatter using an optional schema. See [Astro's Content Collections docs](https://docs.astro.build/en/guides/content-collections/) to learn more.
+- `posts`：文章数组，字段为 `slug`、`title`、`summary`、`date`、`readingMinutes`、`body`，可选 `tags`。`slug` 对应路由 `/blog/:slug`，`body` 为 Markdown 文本，由 `marked` 渲染，并用 `src/core/markdown.ts` 为 h2–h4 标题生成 `heading-N` 锚点与大纲。
+- `site`：站点标题、GitHub / Bilibili 链接、简介、标签、近一年贡献数与上线日期。
 
-Any static assets, like images, can be placed in the `public/` directory.
+界面文案位于 `src/core/i18n.ts` 的 `zh` 与 `en` 字典中。两者键集合由 TypeScript 的 `satisfies Record<TranslationKey, string>` 约束，新增文案时需同时补齐中英文。主题与语言偏好分别持久化在 `localStorage` 的 `site-theme` 与 `site-lang` 键中。
 
-## 🧞 Commands
+## 许可
 
-All commands are run from the root of the project, from a terminal:
-
-| Command                   | Action                                           |
-| :------------------------ | :----------------------------------------------- |
-| `npm install`             | Installs dependencies                            |
-| `npm run dev`             | Starts local dev server at `localhost:4321`      |
-| `npm run build`           | Build your production site to `./dist/`          |
-| `npm run preview`         | Preview your build locally, before deploying     |
-| `npm run astro ...`       | Run CLI commands like `astro add`, `astro check` |
-| `npm run astro -- --help` | Get help using the Astro CLI                     |
-
-## 👀 Want to learn more?
-
-Check out [our documentation](https://docs.astro.build) or jump into our [Discord server](https://astro.build/chat).
-
-## Credit
-
-This theme is based off of the lovely [Bear Blog](https://github.com/HermanMartinus/bearblog/).
+- 第三方依赖：Vue（MIT）、Vue Router（MIT）、marked（MIT）；其余开发依赖遵循各自的开源许可。
+- 字体：使用系统字体栈，不打包、不分发任何字体文件。
+- 贡献图：`public/snake-Light.svg` 与 `public/snake-Dark.svg` 由 [Platane/snk](https://github.com/Platane/snk) 生成，SVG 内保留原始署名。
+- 其余样式、组件与内联 SVG 图标为本项目原创。
