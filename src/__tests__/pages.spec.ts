@@ -157,6 +157,13 @@ describe('pages', () => {
     expect(wrapper.get('h1').text()).toBe('欢迎来到我的个人博客');
     expect(wrapper.get('.post-toc .toc-title').text()).toBe('标题大纲');
     expect(wrapper.get('.toc-empty').text()).toBe('暂无大纲');
+    const mobileToc = wrapper.get('.post-toc-mobile');
+    expect(mobileToc.element.tagName).toBe('DETAILS');
+    expect(mobileToc.get('summary.toc-mobile-summary').text()).toBe('标题大纲');
+    expect(mobileToc.find('svg.toc-mobile-chevron').exists()).toBe(true);
+    expect(mobileToc.element.hasAttribute('open')).toBe(false);
+    expect(mobileToc.get('.toc-mobile-empty').text()).toBe('暂无大纲');
+    expect(mobileToc.find('.toc-mobile-list').exists()).toBe(false);
     expect(document.title).toBe('欢迎来到我的个人博客 · KaZz1e');
 
     wrapper.unmount();
@@ -204,6 +211,19 @@ describe('pages', () => {
     expect(items[0].text()).toBe('一级标题');
     expect(items[1].classes()).toContain('toc-level-3');
     expect(wrapper.find('#heading-1').exists()).toBe(true);
+
+    const mobileItems = wrapper.findAll('.toc-mobile-list li');
+    expect(mobileItems).toHaveLength(2);
+    expect(mobileItems[0].text()).toBe('一级标题');
+    expect(mobileItems[1].classes()).toContain('toc-mobile-level-3');
+    expect(mobileItems[0].find('a').attributes('href')).toBe('#heading-1');
+    expect(wrapper.find('.post-toc-mobile .toc-mobile-list').exists()).toBe(true);
+    expect(wrapper.find('.post-toc-mobile .toc-mobile-empty').exists()).toBe(false);
+
+    const details = wrapper.get('.post-toc-mobile').element as HTMLDetailsElement;
+    details.open = true;
+    await wrapper.get('.toc-mobile-list a').trigger('click');
+    expect(details.open).toBe(false);
 
     wrapper.unmount();
     vi.doUnmock('../content/posts');

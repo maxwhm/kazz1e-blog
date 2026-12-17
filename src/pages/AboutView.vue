@@ -223,6 +223,27 @@ const licenses: LicenseItem[] = [
   border: 1px solid var(--border);
   border-radius: 8px;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
   overflow-x: auto;
+}
+
+@media (max-width: 640px) {
+  .about-text {
+    line-height: 1.75;
+  }
+
+  .license-head {
+    font-size: 14px;
+  }
+
+  .license-copy {
+    overflow-wrap: anywhere;
+  }
+
+  .license-text {
+    font-size: 11px;
+    line-height: 1.6;
+    padding: 10px 12px;
+  }
 }
 </style>

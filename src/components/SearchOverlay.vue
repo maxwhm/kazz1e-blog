@@ -270,6 +270,30 @@ onUnmounted(() => {
   opacity: 0;
 }
 
+@media (max-width: 640px) {
+  .search-overlay {
+    padding: 8vh 12px 16px;
+  }
+
+  .search-panel {
+    border-radius: 12px;
+  }
+
+  .search-field {
+    padding: 0 14px;
+    height: 52px;
+  }
+
+  .search-results {
+    max-height: 55vh;
+    padding: 6px;
+  }
+
+  .search-result {
+    padding: 12px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .search-enter-active,
   .search-leave-active,

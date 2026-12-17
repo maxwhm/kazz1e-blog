@@ -66,6 +66,7 @@ body {
   line-height: 1.75;
   background-color: var(--bg);
   color: var(--text);
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -99,6 +100,11 @@ a {
 img,
 svg {
   vertical-align: middle;
+}
+
+img {
+  max-width: 100%;
+  height: auto;
 }
 
 /* ---------- Layout & typography helpers ---------- */
@@ -516,5 +522,88 @@ html.lang-entering .site-footer {
 
   .page-title {
     font-size: 26px;
+  }
+
+  .section-title {
+    font-size: 18px;
+    margin: 28px 0 12px;
+  }
+
+  .site-footer {
+    padding: 20px 16px;
+    padding-bottom: calc(20px + env(safe-area-inset-bottom));
+    font-size: 12px;
+    line-height: 1.6;
+  }
+
+  .prose {
+    overflow-wrap: anywhere;
+  }
+
+  .prose p {
+    line-height: 1.8;
+  }
+
+  .prose h2 {
+    font-size: 20px;
+  }
+
+  .prose h3 {
+    font-size: 17px;
+  }
+
+  .prose ul,
+  .prose ol {
+    padding-left: 20px;
+  }
+
+  .prose code {
+    font-size: 13px;
+    overflow-wrap: anywhere;
+  }
+
+  .prose pre {
+    font-size: 13px;
+    padding: 12px;
+    border-radius: 6px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .prose pre code {
+    font-size: 13px;
+    overflow-wrap: normal;
+  }
+
+  .prose blockquote {
+    font-size: 14px;
+  }
+}
+
+@media (max-width: 400px) {
+  .topbar__inner {
+    padding: 0 6px;
+    gap: 4px;
+  }
+
+  .topbar__link {
+    padding: 8px 4px;
+    font-size: 13px;
+  }
+
+  .topbar__link svg {
+    display: none;
+  }
+
+  .topbar__actions {
+    gap: 3px;
+  }
+
+  .lang-btn {
+    font-size: 11px;
+  }
+
+  .icon-btn {
+    min-width: 26px;
+    padding: 0 4px;
   }
 }

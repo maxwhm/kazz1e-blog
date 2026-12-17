@@ -59,4 +59,25 @@ const sortedPosts = [...posts].sort((a, b) => b.date.localeCompare(a.date));
   font-size: 14px;
   color: var(--text);
 }
+
+@media (max-width: 640px) {
+  .post-row {
+    padding: 14px 0;
+  }
+
+  .post-title {
+    font-size: 17px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  .post-meta {
+    margin: 0 0 8px;
+  }
+
+  .post-summary {
+    line-height: 1.65;
+    overflow-wrap: anywhere;
+  }
+}
 </style>

@@ -192,4 +192,30 @@ const sortedPosts = computed(() => [...posts].sort((a, b) => b.date.localeCompar
   font-size: 14px;
   color: var(--text);
 }
+
+@media (max-width: 640px) {
+  .home-bio {
+    padding-right: 136px;
+    font-size: 14px;
+    line-height: 1.7;
+  }
+
+  .snake-wrap {
+    margin: 20px 0 8px;
+  }
+
+  .post-row {
+    padding: 14px 0;
+  }
+
+  .post-title {
+    font-size: 17px;
+    overflow-wrap: anywhere;
+  }
+
+  .post-summary {
+    line-height: 1.65;
+    overflow-wrap: anywhere;
+  }
+}
 </style>

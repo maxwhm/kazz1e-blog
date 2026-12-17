@@ -419,5 +419,16 @@ html[data-theme='light'] .tag-pill {
     height: calc(100vh - 290px);
     min-height: 320px;
   }
+
+  .tag-pill {
+    padding: 0 14px;
+    gap: 6px;
+    font-size: 13px;
+  }
+
+  .tag-icon {
+    width: 16px;
+    height: 16px;
+  }
 }
 </style>
