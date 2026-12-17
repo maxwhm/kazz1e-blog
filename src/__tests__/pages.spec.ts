@@ -72,7 +72,9 @@ describe('pages', () => {
     const stage = wrapper.get('.tags-stage');
     expect(stage.attributes('role')).toBe('region');
     expect(stage.attributes('aria-label')).toBe('标签');
-    expect(stage.find('.tags-line').exists()).toBe(true);
+    const lines = wrapper.findAll('.tags-line');
+    expect(lines).toHaveLength(0);
+    expect(wrapper.find('.tags-line--top').exists()).toBe(false);
     const pills = wrapper.findAll('.tag-pill');
     expect(pills.map((pill) => pill.text())).toEqual([
       '学生',

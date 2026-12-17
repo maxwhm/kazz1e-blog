@@ -53,13 +53,39 @@ const tags = computed<TagItem[]>(() => {
   return result;
 });
 
+interface PhysicsContext {
+  eng: Matter.Engine;
+  bodies: Matter.Body[];
+  widths: number[];
+  els: HTMLElement[];
+  stageWidth: number;
+  stageHeight: number;
+}
+
+interface DragState {
+  pointerId: number;
+  index: number;
+  body: Matter.Body;
+  el: HTMLElement;
+  width: number;
+  offsetX: number;
+  offsetY: number;
+}
+
 const stageEl = ref<HTMLElement | null>(null);
 const pillEls = ref<HTMLElement[]>([]);
 
 let engine: Matter.Engine | null = null;
+let physics: PhysicsContext | null = null;
+let drag: DragState | null = null;
+let boundStage: HTMLElement | null = null;
 let rafId: number | null = null;
 let resizeTimer: number | null = null;
 let disposed = false;
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(Math.max(value, min), max);
+}
 
 function prefersReducedMotion(): boolean {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
@@ -99,11 +125,10 @@ function layoutStatic(els: HTMLElement[], stageWidth: number, stageHeight: numbe
     rows.push(current);
   }
 
-  const lineY = stageHeight * 0.5;
   rows.forEach((row, rowIndex) => {
     const rowWidth = row.reduce((sum, item) => sum + item.w, 0) + gap * (row.length - 1);
     let x = (stageWidth - rowWidth) / 2;
-    const y = lineY - PILL_HEIGHT - rowIndex * (PILL_HEIGHT + 8);
+    const y = stageHeight - PILL_HEIGHT - rowIndex * (PILL_HEIGHT + 8);
     for (const item of row) {
       setTransform(item.el, x, y, 0);
       x += item.w + gap;
@@ -111,7 +136,23 @@ function layoutStatic(els: HTMLElement[], stageWidth: number, stageHeight: numbe
   });
 }
 
+function discardDrag(): void {
+  if (!drag) {
+    return;
+  }
+  const { el, pointerId } = drag;
+  drag = null;
+  el.classList.remove('is-dragging');
+  try {
+    el.releasePointerCapture?.(pointerId);
+  } catch {
+    // Synthetic pointer events may not have an active capture.
+  }
+}
+
 function clearEngine(): void {
+  discardDrag();
+  physics = null;
   if (rafId !== null) {
     window.cancelAnimationFrame(rafId);
     rafId = null;
@@ -125,12 +166,11 @@ function clearEngine(): void {
 
 function startPhysics(els: HTMLElement[], stageWidth: number, stageHeight: number): void {
   const h = PILL_HEIGHT;
-  const lineY = stageHeight * 0.5;
   const eng = Matter.Engine.create();
   eng.gravity.y = 1.2;
   engine = eng;
 
-  const platform = Matter.Bodies.rectangle(stageWidth / 2, lineY + 4, stageWidth, 8, {
+  const floor = Matter.Bodies.rectangle(stageWidth / 2, stageHeight + 4, stageWidth, 8, {
     isStatic: true,
     friction: 0.7,
     restitution: 0.2,
@@ -177,7 +217,8 @@ function startPhysics(els: HTMLElement[], stageWidth: number, stageHeight: numbe
     widths.push(w);
   });
 
-  Matter.Composite.add(eng.world, [platform, leftWall, rightWall, ...bodies]);
+  Matter.Composite.add(eng.world, [floor, leftWall, rightWall, ...bodies]);
+  physics = { eng, bodies, widths, els, stageWidth, stageHeight };
 
   const sync = (): void => {
     for (let i = 0; i < els.length; i += 1) {
@@ -202,6 +243,88 @@ function startPhysics(els: HTMLElement[], stageWidth: number, stageHeight: numbe
     rafId = window.requestAnimationFrame(tick);
   };
   rafId = window.requestAnimationFrame(tick);
+}
+
+function onPointerDown(event: PointerEvent): void {
+  const ctx = physics;
+  const stage = stageEl.value;
+  if (!ctx || !stage) {
+    return;
+  }
+  const target = event.target as Element | null;
+  const el = target?.closest<HTMLElement>('.tag-pill');
+  if (!el) {
+    return;
+  }
+  const index = ctx.els.indexOf(el);
+  if (index < 0) {
+    return;
+  }
+  const body = ctx.bodies[index];
+  const width = ctx.widths[index];
+  if (!body || width === undefined) {
+    return;
+  }
+  const rect = stage.getBoundingClientRect();
+  const pointerStageX = event.clientX - rect.left;
+  const pointerStageY = event.clientY - rect.top;
+  drag = {
+    pointerId: event.pointerId,
+    index,
+    body,
+    el,
+    width,
+    offsetX: body.position.x - pointerStageX,
+    offsetY: body.position.y - pointerStageY,
+  };
+  event.preventDefault();
+  try {
+    el.setPointerCapture?.(event.pointerId);
+  } catch {
+    // Synthetic pointer events may not support pointer capture.
+  }
+  el.classList.add('is-dragging');
+  Matter.Body.setStatic(body, true);
+  Matter.Body.setAngle(body, 0);
+  Matter.Body.setVelocity(body, { x: 0, y: 0 });
+  Matter.Body.setAngularVelocity(body, 0);
+}
+
+function onPointerMove(event: PointerEvent): void {
+  if (!drag || event.pointerId !== drag.pointerId) {
+    return;
+  }
+  const ctx = physics;
+  const stage = stageEl.value;
+  if (!ctx || !stage) {
+    return;
+  }
+  const rect = stage.getBoundingClientRect();
+  const pointerX = event.clientX - rect.left;
+  const pointerY = event.clientY - rect.top;
+  const halfHeight = PILL_HEIGHT / 2;
+  const x = clamp(pointerX + drag.offsetX, drag.width / 2, ctx.stageWidth - drag.width / 2);
+  const y = clamp(pointerY + drag.offsetY, halfHeight, ctx.stageHeight - halfHeight);
+  Matter.Body.setPosition(drag.body, { x, y });
+  Matter.Body.setAngle(drag.body, 0);
+  drag.el.style.transform = `translate(${x - drag.width / 2}px, ${y - halfHeight}px) rotate(0rad)`;
+}
+
+function onPointerUp(event: PointerEvent): void {
+  if (!drag || event.pointerId !== drag.pointerId) {
+    return;
+  }
+  const { body, el, pointerId } = drag;
+  drag = null;
+  el.classList.remove('is-dragging');
+  try {
+    el.releasePointerCapture?.(pointerId);
+  } catch {
+    // Synthetic pointer events may not support pointer capture.
+  }
+  Matter.Body.setStatic(body, false);
+  Matter.Body.setVelocity(body, { x: 0, y: 0.6 });
+  Matter.Body.setAngularVelocity(body, 0);
 }
 
 function rebuild(): void {
@@ -248,11 +371,21 @@ watch(lang, async () => {
 
 onMounted(() => {
   rebuild();
+  boundStage = stageEl.value;
+  boundStage?.addEventListener('pointerdown', onPointerDown);
+  window.addEventListener('pointermove', onPointerMove);
+  window.addEventListener('pointerup', onPointerUp);
+  window.addEventListener('pointercancel', onPointerUp);
   window.addEventListener('resize', handleResize);
 });
 
 onUnmounted(() => {
   disposed = true;
+  boundStage?.removeEventListener('pointerdown', onPointerDown);
+  boundStage = null;
+  window.removeEventListener('pointermove', onPointerMove);
+  window.removeEventListener('pointerup', onPointerUp);
+  window.removeEventListener('pointercancel', onPointerUp);
   window.removeEventListener('resize', handleResize);
   if (resizeTimer !== null) {
     window.clearTimeout(resizeTimer);
@@ -266,7 +399,6 @@ onUnmounted(() => {
   <div class="tags-page">
     <h1 class="page-title">{{ t('tags.title') }}</h1>
     <section ref="stageEl" class="tags-stage" role="region" :aria-label="t('tags.title')">
-      <div class="tags-line" aria-hidden="true"></div>
       <span v-for="tag in tags" :key="tag.label" class="tag-pill" ref="pillEls">
         <svg
           v-if="tag.icon === 'python'"
@@ -342,27 +474,22 @@ onUnmounted(() => {
   flex-direction: column;
 }
 
+.page-title {
+  margin-bottom: 0;
+}
+
 .tags-stage {
   position: relative;
   width: 100%;
-  height: calc(100vh - 322px);
-  min-height: 340px;
+  height: calc(100vh - 218px);
+  min-height: 300px;
   margin: 0;
   overflow: hidden;
 }
 
 :global(main.container:has(.tags-stage)) {
   min-height: 0;
-}
-
-.tags-line {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 50%;
-  height: 1px;
-  background: var(--border);
-  pointer-events: none;
+  padding-bottom: 0;
 }
 
 .tag-pill {
@@ -387,8 +514,16 @@ onUnmounted(() => {
   transform-origin: center;
   will-change: transform;
   user-select: none;
-  pointer-events: none;
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+}
+
+.tag-pill.is-dragging {
+  cursor: grabbing;
+  z-index: 5;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.3);
 }
 
 .tag-icon {
@@ -416,8 +551,8 @@ html[data-theme='light'] .tag-pill {
 
 @media (max-width: 640px) {
   .tags-stage {
-    height: calc(100vh - 290px);
-    min-height: 320px;
+    height: calc(100vh - 189px);
+    min-height: 280px;
   }
 
   .tag-pill {
