@@ -297,14 +297,14 @@ img {
 .topbar__nav {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 3px;
 }
 
 .topbar__link {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 10px;
+  gap: 0;
+  padding: 6px 5px;
   border-radius: 6px;
   font-size: 14px;
   color: var(--muted);
@@ -324,8 +324,26 @@ img {
 }
 
 .topbar__link svg {
-  width: 16px;
+  width: 0;
   height: 16px;
+  margin-right: 0;
+  opacity: 0;
+  overflow: hidden;
+  flex-shrink: 0;
+  transform: translateX(8px);
+  transition:
+    width 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    margin-right 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.18s ease,
+    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.topbar__link.router-link-active svg,
+.topbar__link.is-active svg {
+  width: 16px;
+  margin-right: 6px;
+  opacity: 1;
+  transform: translateX(0);
 }
 
 .topbar__actions {
@@ -478,6 +496,10 @@ html.lang-entering .site-footer {
   .page-leave-active {
     transition: none;
   }
+
+  .topbar__link svg {
+    transition: none;
+  }
 }
 
 /* ---------- Responsive ---------- */
@@ -504,7 +526,17 @@ html.lang-entering .site-footer {
 
   .topbar__link {
     padding: 6px 3px;
-    gap: 4px;
+    gap: 0;
+  }
+
+  .topbar__link svg {
+    height: 15px;
+  }
+
+  .topbar__link.router-link-active svg,
+  .topbar__link.is-active svg {
+    width: 15px;
+    margin-right: 4px;
   }
 
   .topbar__actions {
@@ -588,10 +620,6 @@ html.lang-entering .site-footer {
   .topbar__link {
     padding: 8px 4px;
     font-size: 13px;
-  }
-
-  .topbar__link svg {
-    display: none;
   }
 
   .topbar__actions {

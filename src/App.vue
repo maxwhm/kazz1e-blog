@@ -15,6 +15,7 @@ function openSearch(): void {
 }
 
 const isPostRoute = computed(() => /^\/blog\/[^/?#]+$/.test(route.path));
+const isBlogRoute = computed(() => /^\/blog(?:\/|$)/.test(route.path));
 </script>
 
 <template>
@@ -41,7 +42,11 @@ const isPostRoute = computed(() => /^\/blog\/[^/?#]+$/.test(route.path));
           </svg>
           <span>{{ t('nav.home') }}</span>
         </RouterLink>
-        <RouterLink class="topbar__link" to="/blog">
+        <RouterLink
+          class="topbar__link"
+          :class="{ 'router-link-active': isBlogRoute }"
+          to="/blog"
+        >
           <svg
             viewBox="0 0 16 16"
             fill="none"

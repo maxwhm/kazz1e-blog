@@ -67,10 +67,13 @@ interface DragState {
   index: number;
   body: Matter.Body;
   el: HTMLElement;
-  width: number;
-  offsetX: number;
-  offsetY: number;
+  constraint: Matter.Constraint;
 }
+
+const DRAG_STIFFNESS = 0.35;
+const DRAG_DAMPING = 0.08;
+const DRAG_MAX_ANGULAR_SPEED = 1;
+const MAX_RELEASE_SPEED = 25;
 
 const stageEl = ref<HTMLElement | null>(null);
 const pillEls = ref<HTMLElement[]>([]);
@@ -140,7 +143,7 @@ function discardDrag(): void {
   if (!drag) {
     return;
   }
-  const { el, pointerId } = drag;
+  const { el, pointerId, constraint } = drag;
   drag = null;
   el.classList.remove('is-dragging');
   try {
@@ -148,6 +151,57 @@ function discardDrag(): void {
   } catch {
     // Synthetic pointer events may not have an active capture.
   }
+  const ctx = physics;
+  if (ctx) {
+    try {
+      Matter.Composite.remove(ctx.eng.world, constraint);
+    } catch {
+      // World may already be cleared during rebuild/unmount.
+    }
+  }
+}
+
+function dragAnchor(event: PointerEvent, stage: HTMLElement, ctx: PhysicsContext): Matter.Vector {
+  const rect = stage.getBoundingClientRect();
+  const margin = PILL_HEIGHT / 2;
+  return {
+    x: clamp(event.clientX - rect.left, margin, Math.max(margin, ctx.stageWidth - margin)),
+    y: clamp(event.clientY - rect.top, margin, Math.max(margin, ctx.stageHeight - margin)),
+  };
+}
+
+function confineDraggedBody(
+  body: Matter.Body,
+  width: number,
+  stageWidth: number,
+  stageHeight: number,
+): void {
+  const cos = Math.abs(Math.cos(body.angle));
+  const sin = Math.abs(Math.sin(body.angle));
+  const halfW = width / 2;
+  const halfH = PILL_HEIGHT / 2;
+  const extentX = halfW * cos + halfH * sin;
+  const extentY = halfW * sin + halfH * cos;
+  let dx = 0;
+  let dy = 0;
+  if (body.position.x < extentX) {
+    dx = extentX - body.position.x;
+  } else if (body.position.x > stageWidth - extentX) {
+    dx = stageWidth - extentX - body.position.x;
+  }
+  if (body.position.y < extentY) {
+    dy = extentY - body.position.y;
+  } else if (body.position.y > stageHeight - extentY) {
+    dy = stageHeight - extentY - body.position.y;
+  }
+  if (dx === 0 && dy === 0) {
+    return;
+  }
+  Matter.Body.translate(body, { x: dx, y: dy });
+  Matter.Body.setVelocity(body, {
+    x: dx === 0 ? body.velocity.x : 0,
+    y: dy === 0 ? body.velocity.y : 0,
+  });
 }
 
 function clearEngine(): void {
@@ -186,7 +240,7 @@ function startPhysics(els: HTMLElement[], stageWidth: number, stageHeight: numbe
   const widths: number[] = [];
 
   els.forEach((el, index) => {
-    const w = el.offsetWidth || h;
+    const w = parseFloat(window.getComputedStyle(el).width) || el.offsetWidth || h;
     const r = h / 2;
     const straight = Math.max(0, w - h);
     const parts = [
@@ -239,6 +293,12 @@ function startPhysics(els: HTMLElement[], stageWidth: number, stageHeight: numbe
     const delta = Math.min(Math.max(now - last, 0), MAX_FRAME_MS);
     last = now;
     Matter.Engine.update(eng, delta);
+    if (drag) {
+      const draggedWidth = widths[drag.index];
+      if (draggedWidth !== undefined) {
+        confineDraggedBody(drag.body, draggedWidth, stageWidth, stageHeight);
+      }
+    }
     sync();
     rafId = window.requestAnimationFrame(tick);
   };
@@ -248,7 +308,7 @@ function startPhysics(els: HTMLElement[], stageWidth: number, stageHeight: numbe
 function onPointerDown(event: PointerEvent): void {
   const ctx = physics;
   const stage = stageEl.value;
-  if (!ctx || !stage) {
+  if (!ctx || !stage || drag || prefersReducedMotion()) {
     return;
   }
   const target = event.target as Element | null;
@@ -261,33 +321,36 @@ function onPointerDown(event: PointerEvent): void {
     return;
   }
   const body = ctx.bodies[index];
-  const width = ctx.widths[index];
-  if (!body || width === undefined) {
+  if (!body) {
     return;
   }
-  const rect = stage.getBoundingClientRect();
-  const pointerStageX = event.clientX - rect.left;
-  const pointerStageY = event.clientY - rect.top;
+  const anchor = dragAnchor(event, stage, ctx);
+  // Constraint.create initializes angleB from bodyB.angle, keeping the grab point fixed on the pill.
+  const constraint = Matter.Constraint.create({
+    pointA: { x: anchor.x, y: anchor.y },
+    bodyB: body,
+    pointB: { x: anchor.x - body.position.x, y: anchor.y - body.position.y },
+    length: 0,
+    stiffness: DRAG_STIFFNESS,
+    damping: DRAG_DAMPING,
+  });
+  Matter.Composite.add(ctx.eng.world, constraint);
   drag = {
     pointerId: event.pointerId,
     index,
     body,
     el,
-    width,
-    offsetX: body.position.x - pointerStageX,
-    offsetY: body.position.y - pointerStageY,
+    constraint,
   };
   event.preventDefault();
+  Matter.Body.setVelocity(body, { x: 0, y: 0 });
+  Matter.Body.setAngularVelocity(body, 0);
   try {
     el.setPointerCapture?.(event.pointerId);
   } catch {
     // Synthetic pointer events may not support pointer capture.
   }
   el.classList.add('is-dragging');
-  Matter.Body.setStatic(body, true);
-  Matter.Body.setAngle(body, 0);
-  Matter.Body.setVelocity(body, { x: 0, y: 0 });
-  Matter.Body.setAngularVelocity(body, 0);
 }
 
 function onPointerMove(event: PointerEvent): void {
@@ -299,22 +362,15 @@ function onPointerMove(event: PointerEvent): void {
   if (!ctx || !stage) {
     return;
   }
-  const rect = stage.getBoundingClientRect();
-  const pointerX = event.clientX - rect.left;
-  const pointerY = event.clientY - rect.top;
-  const halfHeight = PILL_HEIGHT / 2;
-  const x = clamp(pointerX + drag.offsetX, drag.width / 2, ctx.stageWidth - drag.width / 2);
-  const y = clamp(pointerY + drag.offsetY, halfHeight, ctx.stageHeight - halfHeight);
-  Matter.Body.setPosition(drag.body, { x, y });
-  Matter.Body.setAngle(drag.body, 0);
-  drag.el.style.transform = `translate(${x - drag.width / 2}px, ${y - halfHeight}px) rotate(0rad)`;
+  const anchor = dragAnchor(event, stage, ctx);
+  drag.constraint.pointA = { x: anchor.x, y: anchor.y };
 }
 
 function onPointerUp(event: PointerEvent): void {
   if (!drag || event.pointerId !== drag.pointerId) {
     return;
   }
-  const { body, el, pointerId } = drag;
+  const { body, el, pointerId, constraint } = drag;
   drag = null;
   el.classList.remove('is-dragging');
   try {
@@ -322,9 +378,28 @@ function onPointerUp(event: PointerEvent): void {
   } catch {
     // Synthetic pointer events may not support pointer capture.
   }
-  Matter.Body.setStatic(body, false);
-  Matter.Body.setVelocity(body, { x: 0, y: 0.6 });
-  Matter.Body.setAngularVelocity(body, 0);
+  const ctx = physics;
+  if (ctx) {
+    try {
+      Matter.Composite.remove(ctx.eng.world, constraint);
+    } catch {
+      // World may already be cleared during rebuild/unmount.
+    }
+  }
+  const speed = Math.hypot(body.velocity.x, body.velocity.y);
+  if (speed > MAX_RELEASE_SPEED) {
+    const scale = MAX_RELEASE_SPEED / speed;
+    Matter.Body.setVelocity(body, {
+      x: body.velocity.x * scale,
+      y: body.velocity.y * scale,
+    });
+  }
+  if (Math.abs(body.angularVelocity) > DRAG_MAX_ANGULAR_SPEED) {
+    Matter.Body.setAngularVelocity(
+      body,
+      Math.sign(body.angularVelocity) * DRAG_MAX_ANGULAR_SPEED,
+    );
+  }
 }
 
 function rebuild(): void {

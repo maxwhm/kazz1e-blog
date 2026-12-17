@@ -55,6 +55,7 @@ describe('App shell', () => {
     const links = wrapper.findAll('.topbar__link');
     expect(links.map((link) => link.attributes('href'))).toEqual(['/', '/blog', '/tags', '/about']);
     expect(links.map((link) => link.text())).toEqual(['主页', '文章', '标签', '关于']);
+    expect(links.every((link) => link.find('svg').exists() && link.find('span').exists())).toBe(true);
     expect(links[0].classes()).toContain('is-active');
     expect(wrapper.get('h1').text()).toBe('KaZz1e');
     expect(wrapper.get('.site-footer').text()).toBe('© 2026 KaZz1e · 保留所有权利。');
@@ -79,6 +80,13 @@ describe('App shell', () => {
     expect(wrapper.get('.site-footer').text()).toBe('© 2026 KaZz1e · All rights reserved.');
     expect(wrapper.get('.lang-btn span.is-active').text()).toBe('EN');
 
+    await router.push('/blog');
+    await vi.waitFor(() => {
+      expect(wrapper.get('a[href="/blog"]').classes()).toContain('router-link-active');
+    });
+    expect(wrapper.get('a[href="/"]').classes()).not.toContain('is-active');
+    expect(wrapper.get('a[href="/tags"]').classes()).not.toContain('router-link-active');
+
     await router.push('/blog/welcome');
     await vi.waitFor(() => {
       expect(wrapper.get('main').classes()).toContain('container--wide');
@@ -87,6 +95,7 @@ describe('App shell', () => {
     expect(wrapper.get('.toc-title').text()).toBe('Outline');
     expect(wrapper.get('.toc-empty').text()).toBe('No headings');
     expect(document.title).toBe('欢迎来到我的个人博客 · KaZz1e');
+    expect(wrapper.get('a[href="/blog"]').classes()).toContain('router-link-active');
     expect(wrapper.get('a[href="/"]').classes()).not.toContain('is-active');
 
     await router.push('/about');
