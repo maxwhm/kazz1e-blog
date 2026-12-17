@@ -1,6 +1,6 @@
-# vue-blog
+# KaZz1e 的个人博客
 
-KaZz1e 个人博客的 Vue 3 版本，使用 Vue 3 + TypeScript + Vite 构建。整体为极简原创风格：全局样式与内联 SVG 图标均为手写原创，未复制任何第三方站点代码或图标库。
+KaZz1e 个人博客，使用 Vue 3 + TypeScript + Vite 构建。整体为极简原创风格：全局样式与内联 SVG 图标均为手写原创，未复制任何第三方站点代码或图标库。
 
 当前已实现全部页面功能：
 
@@ -10,8 +10,6 @@ KaZz1e 个人博客的 Vue 3 版本，使用 Vue 3 + TypeScript + Vite 构建。
 - 标签页 `/tags`：物理交互页。画面中部一条水平线，5 个胶囊标签（学生、深度学习、计算机视觉、Python、PyTorch；其中深度学习、计算机视觉、Python、PyTorch 带图标，学生无图标；深度学习/计算机视觉为原创 SVG，Python 蓝黄双色标志，PyTorch 来自 Simple Icons CC0）由 `matter-js` 刚体模拟从顶栏处依次掉落，在横线上碰撞、堆叠并停住；支持中英文切换后按新文案宽度重新掉落，`prefers-reduced-motion` 下改为横线上方静态居中排布。
 - 关于页 `/about`：个人简介、信息标签与外部链接。
 - 页面切换使用淡入淡出过渡；语言切换 300ms 淡出后切换全部文案；主题切换带过渡并持久化。
-
-Angular 版与 Astro 版作为旧版本保留在上级目录的 `../angular-blog` 与 `../`。
 
 ## 运行
 

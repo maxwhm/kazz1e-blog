@@ -20,8 +20,3 @@ pnpm-debug.log*
 .idea/
 .vscode/*
 !.vscode/extensions.json
-
-# local legacy dirs / logs
-angular-blog/
-vue-blog/
-agents_logs.md
