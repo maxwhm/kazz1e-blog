@@ -59,16 +59,62 @@ describe('pages', () => {
     wrapper.unmount();
   });
 
-  it('renders TagsView groups with post count', async () => {
+  it('renders TagsView as a physics stage with deduplicated tag pills', async () => {
     const { wrapper } = await mountAt('/tags', () => import('../pages/TagsView.vue'));
 
-    expect(wrapper.get('h1').text()).toBe('标签');
-    const headings = wrapper.findAll('.section-title');
-    expect(headings).toHaveLength(1);
-    expect(headings[0].text()).toContain('公告');
-    expect(headings[0].get('.tag-count').text()).toBe('1 篇文章');
-    expect(wrapper.findAll('.post-row')).toHaveLength(1);
-    expect(wrapper.get('.post-title a').attributes('href')).toBe('/blog/welcome');
+    const stage = wrapper.get('.tags-stage');
+    expect(stage.attributes('role')).toBe('region');
+    expect(stage.attributes('aria-label')).toBe('标签');
+    expect(stage.find('.tags-line').exists()).toBe(true);
+    const pills = wrapper.findAll('.tag-pill');
+    expect(pills.map((pill) => pill.text())).toEqual([
+      '学生',
+      '深度学习',
+      '计算机视觉',
+      'Python',
+      'PyTorch',
+    ]);
+    expect(wrapper.findAll('.tag-icon--python')).toHaveLength(1);
+    expect(wrapper.findAll('.tag-icon--pytorch')).toHaveLength(1);
+    expect(wrapper.findAll('.tag-icon--dl')).toHaveLength(1);
+    expect(wrapper.findAll('.tag-icon--cv')).toHaveLength(1);
+    expect(wrapper.findAll('.tag-pill .tag-icon')).toHaveLength(4);
+    const pythonPill = pills.find((pill) => pill.text() === 'Python');
+    const pytorchPill = pills.find((pill) => pill.text() === 'PyTorch');
+    const dlPill = pills.find((pill) => pill.text() === '深度学习');
+    const cvPill = pills.find((pill) => pill.text() === '计算机视觉');
+    const pythonIcon = pythonPill?.find('.tag-icon--python');
+    expect(pythonIcon?.exists()).toBe(true);
+    expect(pythonIcon?.attributes('viewBox')).toBe('0 0 110 110');
+    expect(pythonIcon?.attributes('aria-hidden')).toBe('true');
+    const pythonPaths = pythonIcon?.findAll('path') ?? [];
+    expect(pythonPaths).toHaveLength(2);
+    expect(pythonPaths.map((path) => path.attributes('fill'))).toEqual(['#4b8bbe', '#ffd43b']);
+    expect(pytorchPill?.find('.tag-icon--pytorch').exists()).toBe(true);
+    const dlIcon = dlPill?.find('.tag-icon--dl');
+    expect(dlIcon?.exists()).toBe(true);
+    expect(dlIcon?.attributes('viewBox')).toBe('0 0 24 24');
+    expect(dlIcon?.attributes('aria-hidden')).toBe('true');
+    expect(dlIcon?.findAll('circle')).toHaveLength(7);
+    const cvIcon = cvPill?.find('.tag-icon--cv');
+    expect(cvIcon?.exists()).toBe(true);
+    expect(cvIcon?.attributes('viewBox')).toBe('0 0 24 24');
+    expect(cvIcon?.attributes('aria-hidden')).toBe('true');
+    expect(cvIcon?.findAll('path')).toHaveLength(1);
+    expect(cvIcon?.findAll('circle')).toHaveLength(1);
+    const withIcons = ['Python', 'PyTorch', '深度学习', '计算机视觉'];
+    for (const pill of pills) {
+      if (!withIcons.includes(pill.text())) {
+        expect(pill.find('.tag-icon').exists()).toBe(false);
+      }
+    }
+    const studentPill = pills.find((pill) => pill.text() === '学生');
+    expect(studentPill?.find('.tag-icon').exists()).toBe(false);
+    expect(wrapper.find('.section-title').exists()).toBe(false);
+    expect(wrapper.find('.post-row').exists()).toBe(false);
+    const title = wrapper.get('.page-title');
+    expect(title.element.tagName).toBe('H1');
+    expect(title.text()).toBe('标签');
 
     wrapper.unmount();
   });
@@ -91,9 +137,15 @@ describe('pages', () => {
     expect(hrefs).toContain('https://creativecommons.org/licenses/by/4.0/');
     expect(hrefs).toContain('https://creativecommons.org/publicdomain/zero/1.0/');
     expect(hrefs).toContain('https://github.com/vuejs/core');
+    expect(hrefs).toContain('https://github.com/liabru/matter-js');
     expect(hrefs).toContain('https://github.com/Platane/snk');
+    expect(hrefs).toContain('https://github.com/simple-icons/simple-icons');
 
-    expect(wrapper.findAll('.license-block')).toHaveLength(5);
+    expect(wrapper.findAll('.license-block')).toHaveLength(7);
+    expect(wrapper.text()).toContain('matter-js');
+    expect(wrapper.text()).toContain('Simple Icons');
+    expect(wrapper.text()).toContain('PyTorch icon from Simple Icons');
+    expect(wrapper.text()).toContain('CC0 1.0 Universal');
     expect(wrapper.text()).toContain('Permission is hereby granted, free of charge');
 
     wrapper.unmount();

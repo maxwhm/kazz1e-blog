@@ -122,9 +122,20 @@ const licenses: LicenseItem[] = [
     licenseText: MARKED_LICENSE_TEXT,
   },
   {
+    name: 'matter-js',
+    url: 'https://github.com/liabru/matter-js',
+    copy: 'MIT License · Copyright (c) Liam Brummitt and contributors.',
+    licenseText: MIT_PERMISSION,
+  },
+  {
     name: 'Platane/snk',
     url: 'https://github.com/Platane/snk',
     copy: 'Contribution snake generated with Platane/snk (https://github.com/Platane/snk)',
+  },
+  {
+    name: 'Simple Icons',
+    url: 'https://github.com/simple-icons/simple-icons',
+    copy: 'CC0 1.0 Universal · PyTorch icon from Simple Icons (brand trademarks belong to their respective owners)',
   },
 ];
 </script>

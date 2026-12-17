@@ -7,7 +7,7 @@ KaZz1e 个人博客的 Vue 3 版本，使用 Vue 3 + TypeScript + Vite 构建。
 - 首页 `/`：站点标题与简介、信息标签列表、GitHub / Bilibili 外链、近一年贡献摘要与随主题切换的贡献贪吃蛇图、按日期倒序的最近文章列表。
 - 文章列表 `/blog`：按日期倒序展示全部文章（标题、日期、阅读时长、摘要）。站内搜索由顶栏放大镜按钮打开弹窗完成（匹配标题、摘要、正文，大小写不敏感）。
 - 文章详情 `/blog/:slug`：`marked` 渲染正文，右侧/底部「标题大纲」（由 `extractOutline` 为 h2–h4 生成锚点），页面标题随文章更新；未知 slug 显示 404 提示并可返回首页。
-- 标签页 `/tags`：按标签首次出现顺序分组，组内文章按日期倒序，显示每组文章数。
+- 标签页 `/tags`：物理交互页。画面中部一条水平线，5 个胶囊标签（学生、深度学习、计算机视觉、Python、PyTorch；其中深度学习、计算机视觉、Python、PyTorch 带图标，学生无图标；深度学习/计算机视觉为原创 SVG，Python 蓝黄双色标志，PyTorch 来自 Simple Icons CC0）由 `matter-js` 刚体模拟从顶栏处依次掉落，在横线上碰撞、堆叠并停住；支持中英文切换后按新文案宽度重新掉落，`prefers-reduced-motion` 下改为横线上方静态居中排布。
 - 关于页 `/about`：个人简介、信息标签与外部链接。
 - 页面切换使用淡入淡出过渡；语言切换 300ms 淡出后切换全部文案；主题切换带过渡并持久化。
 
@@ -28,8 +28,8 @@ npm test          # Vitest（jsdom 环境）
 
 ### 依赖版本说明
 
-- 运行依赖：`vue` 3.5.x、`vue-router` 4.6.x、`marked` 18.x。
-- 开发依赖：`vite` 8.x、`@vitejs/plugin-vue` 6.x、`typescript` ~5.9.3、`vue-tsc` 3.x、`vitest` 5.x、`@vue/test-utils` 2.x、`@types/node` 24.x、`jsdom` 29.x。
+- 运行依赖：`vue` 3.5.x、`vue-router` 4.6.x、`marked` 18.x、`matter-js` 0.20.0（标签页 2D 刚体物理模拟）。
+- 开发依赖：`vite` 8.x、`@vitejs/plugin-vue` 6.x、`typescript` ~5.9.3、`vue-tsc` 3.x、`vitest` 5.x、`@vue/test-utils` 2.x、`@types/node` 24.x、`@types/matter-js` 0.20.2、`jsdom` 29.x。
 - `vue-router` 选用 4.x 最新稳定版（`4.6.5`），使用标准的 `createRouter` / `createWebHistory` API。
 - `typescript` 固定为 `~5.9.3`，以保证与 `vue-tsc` 3.x 的兼容性（未采用最新的 TypeScript 7）。
 - `jsdom` 选用 29.x（`29.1.1`）：jsdom 30.x / 31.x 的 `engines` 要求 Node `^22.22.2 || ^24.15.0 || >=26.0.0`，当前环境 Node 24.11.1 不满足，因此选用满足 Node `>=24` 的最新稳定版。升级 Node 至 24.15+ 后可直接改用 `jsdom@^31`。
@@ -44,7 +44,7 @@ vue-blog/
 │  ├─ snake-Dark.svg      # 暗色贡献图
 │  └─ snake-Light.svg     # 亮色贡献图
 ├─ src/
-│  ├─ __tests__/          # i18n / useTheme / useLanguage / App 外壳 / postSearch / tags / markdown / 页面测试
+│  ├─ __tests__/          # i18n / useTheme / useLanguage / App 外壳 / postSearch / markdown / 页面测试
 │  ├─ composables/
 │  │  ├─ useTheme.ts      # 主题单例：localStorage、系统偏好、过渡类
 │  │  └─ useLanguage.ts   # 语言单例：淡入淡出切换、t()、formatDate()
@@ -53,8 +53,7 @@ vue-blog/
 │  ├─ core/
 │  │  ├─ i18n.ts          # zh / en 字典与 TranslationKey
 │  │  ├─ markdown.ts      # 为 h2–h4 生成 id 并提取标题大纲
-│  │  ├─ postSearch.ts    # 文章搜索与日期倒序
-│  │  └─ tags.ts          # 按标签分组文章
+│  │  └─ postSearch.ts    # 文章搜索与日期倒序
 │  ├─ pages/              # HomeView / BlogListView / PostView / TagsView / AboutView
 │  ├─ router/
 │  │  └─ index.ts         # 路由表与 scrollBehavior
@@ -82,8 +81,9 @@ vue-blog/
 
 ## 许可
 
-- 第三方依赖：Vue（MIT）、Vue Router（MIT）、marked（MIT）；其余开发依赖遵循各自的开源许可。
+- 第三方依赖：Vue（MIT）、Vue Router（MIT）、marked（MIT）、matter-js（MIT，Copyright (c) Liam Brummitt and contributors）；其余开发依赖遵循各自的开源许可。
 - 字体：使用系统字体栈，不打包、不分发任何字体文件。
 - 贡献图：`public/snake-Light.svg` 与 `public/snake-Dark.svg` 由 [Platane/snk](https://github.com/Platane/snk) 生成，SVG 内保留原始署名。
 - 品牌图标：标签页的 Python 图标为蓝黄双色 Python 标志（商标归 Python Software Foundation 所有）；PyTorch 图标来自 [Simple Icons](https://github.com/simple-icons/simple-icons)，以 CC0 1.0 Universal 授权；相关品牌商标归各自所有者。
+- 标签页的深度学习（神经网络节点）与计算机视觉（眼睛）图标为本项目原创内联 SVG。
 - 其余样式、组件与内联 SVG 图标为本项目原创。

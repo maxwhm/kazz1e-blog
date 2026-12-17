@@ -61,7 +61,7 @@ describe('useLanguage', () => {
     expect(document.documentElement.lang).toBe('en');
     expect(t('nav.home')).toBe('Home');
     expect(t('home.contributions', { count: 17 })).toBe('17 contributions in the past year');
-    expect(t('tags.posts', { count: 2 })).toBe('2 posts');
+    expect(t('blog.empty')).toBe('No matching posts found');
     expect(formatDate('2026-12-15')).toBe('Dec 15, 2026');
   });
 
