@@ -85,4 +85,5 @@ vue-blog/
 - 第三方依赖：Vue（MIT）、Vue Router（MIT）、marked（MIT）；其余开发依赖遵循各自的开源许可。
 - 字体：使用系统字体栈，不打包、不分发任何字体文件。
 - 贡献图：`public/snake-Light.svg` 与 `public/snake-Dark.svg` 由 [Platane/snk](https://github.com/Platane/snk) 生成，SVG 内保留原始署名。
+- 品牌图标：标签页的 Python 图标为蓝黄双色 Python 标志（商标归 Python Software Foundation 所有）；PyTorch 图标来自 [Simple Icons](https://github.com/simple-icons/simple-icons)，以 CC0 1.0 Universal 授权；相关品牌商标归各自所有者。
 - 其余样式、组件与内联 SVG 图标为本项目原创。
