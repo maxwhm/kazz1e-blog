@@ -37,6 +37,8 @@ export const zh = {
   'about.opensourceTitle': '开源许可',
   'about.opensourceIntro': '本站使用 Vue 3 + TypeScript + Vite 构建，文章 Markdown 由 marked 渲染，贡献贪吃蛇动画由 Platane/snk 生成，标签页物理效果由 matter-js 驱动。',
   'toc.title': '标题大纲',
+  'toc.open': '大纲',
+  'toc.close': '关闭大纲',
   'toc.empty': '暂无大纲',
 } as const;
 
@@ -81,5 +83,7 @@ export const en = {
   'about.opensourceTitle': 'Open Source Licenses',
   'about.opensourceIntro': 'This site is built with Vue 3 + TypeScript + Vite. Markdown is rendered with marked, the contribution snake animation is generated with Platane/snk, and the tags page physics is powered by matter-js.',
   'toc.title': 'Outline',
+  'toc.open': 'Outline',
+  'toc.close': 'Close outline',
   'toc.empty': 'No headings',
 } as const satisfies Record<TranslationKey, string>;

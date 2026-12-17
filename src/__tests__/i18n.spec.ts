@@ -7,7 +7,7 @@ describe('i18n dictionaries', () => {
     const enKeys = Object.keys(en).sort();
 
     expect(enKeys).toEqual(zhKeys);
-    expect(zhKeys).toHaveLength(39);
+    expect(zhKeys).toHaveLength(41);
 
     for (const key of zhKeys) {
       expect(zh[key as keyof typeof zh].trim().length, key).toBeGreaterThan(0);

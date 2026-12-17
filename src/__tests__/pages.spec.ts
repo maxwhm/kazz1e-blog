@@ -15,7 +15,11 @@ function makeRouter() {
   });
 }
 
-async function mountAt(path: string, loader: () => Promise<{ default: object }>) {
+async function mountAt(
+  path: string,
+  loader: () => Promise<{ default: object }>,
+  attach = false,
+) {
   vi.resetModules();
   localStorage.clear();
   localStorage.setItem('site-lang', 'zh');
@@ -24,7 +28,10 @@ async function mountAt(path: string, loader: () => Promise<{ default: object }>)
   const router = makeRouter();
   await router.push(path);
   await router.isReady();
-  const wrapper = mount(component, { global: { plugins: [router] } });
+  const wrapper = mount(component, {
+    global: { plugins: [router] },
+    ...(attach ? { attachTo: document.body } : {}),
+  });
   await flushPromises();
   return { wrapper, router };
 }
@@ -157,13 +164,60 @@ describe('pages', () => {
     expect(wrapper.get('h1').text()).toBe('欢迎来到我的个人博客');
     expect(wrapper.get('.post-toc .toc-title').text()).toBe('标题大纲');
     expect(wrapper.get('.toc-empty').text()).toBe('暂无大纲');
-    const mobileToc = wrapper.get('.post-toc-mobile');
-    expect(mobileToc.element.tagName).toBe('DETAILS');
-    expect(mobileToc.get('summary.toc-mobile-summary').text()).toBe('标题大纲');
-    expect(mobileToc.find('svg.toc-mobile-chevron').exists()).toBe(true);
-    expect(mobileToc.element.hasAttribute('open')).toBe(false);
-    expect(mobileToc.get('.toc-mobile-empty').text()).toBe('暂无大纲');
-    expect(mobileToc.find('.toc-mobile-list').exists()).toBe(false);
+    expect(wrapper.find('.post-toc-mobile').exists()).toBe(false);
+    expect(wrapper.find('details').exists()).toBe(false);
+
+    const tab = wrapper.get('.post-toc-tab');
+    expect(tab.element.tagName).toBe('BUTTON');
+    expect(tab.text()).toBe('大纲');
+    expect(tab.attributes('aria-label')).toBe('标题大纲');
+    expect(tab.attributes('aria-expanded')).toBe('false');
+    expect(tab.attributes('aria-controls')).toBe('post-toc-sheet');
+    expect(document.body.querySelector('.toc-overlay')).toBeNull();
+    expect(document.body.style.overflow).toBe('');
+
+    await tab.trigger('click');
+    expect(tab.attributes('aria-expanded')).toBe('true');
+    expect(document.body.style.overflow).toBe('hidden');
+
+    const overlay = document.body.querySelector('.toc-overlay');
+    expect(overlay).not.toBeNull();
+    const sheet = document.body.querySelector('.toc-sheet');
+    expect(sheet).not.toBeNull();
+    expect(sheet?.id).toBe('post-toc-sheet');
+    expect(sheet?.getAttribute('role')).toBe('dialog');
+    expect(sheet?.getAttribute('aria-modal')).toBe('true');
+    expect(sheet?.getAttribute('aria-label')).toBe('标题大纲');
+    expect(sheet?.querySelector('.toc-sheet-title')?.textContent).toBe('标题大纲');
+    expect(sheet?.querySelector('.toc-sheet-close')?.getAttribute('aria-label')).toBe('关闭大纲');
+    expect(sheet?.querySelector('.toc-sheet-empty')?.textContent).toBe('暂无大纲');
+    expect(sheet?.querySelector('.toc-sheet-list')).toBeNull();
+
+    (sheet?.querySelector('.toc-sheet-close') as HTMLButtonElement).click();
+    await vi.waitFor(() => {
+      expect(document.body.querySelector('.toc-overlay')).toBeNull();
+    });
+    expect(tab.attributes('aria-expanded')).toBe('false');
+    expect(document.body.style.overflow).toBe('');
+
+    await tab.trigger('click');
+    expect(document.body.querySelector('.toc-overlay')).not.toBeNull();
+    expect(document.body.style.overflow).toBe('hidden');
+    (document.body.querySelector('.toc-overlay') as HTMLElement).click();
+    await vi.waitFor(() => {
+      expect(document.body.querySelector('.toc-overlay')).toBeNull();
+    });
+    expect(document.body.style.overflow).toBe('');
+
+    await tab.trigger('click');
+    expect(document.body.querySelector('.toc-overlay')).not.toBeNull();
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await vi.waitFor(() => {
+      expect(document.body.querySelector('.toc-overlay')).toBeNull();
+    });
+    expect(tab.attributes('aria-expanded')).toBe('false');
+    expect(document.body.style.overflow).toBe('');
+
     expect(document.title).toBe('欢迎来到我的个人博客 · KaZz1e');
 
     wrapper.unmount();
@@ -204,7 +258,11 @@ describe('pages', () => {
         launchDate: '2026-12-15',
       },
     }));
-    const { wrapper } = await mountAt('/blog/toc-demo', () => import('../pages/PostView.vue'));
+    const { wrapper } = await mountAt(
+      '/blog/toc-demo',
+      () => import('../pages/PostView.vue'),
+      true,
+    );
 
     const items = wrapper.findAll('.toc-list li');
     expect(items).toHaveLength(2);
@@ -212,19 +270,36 @@ describe('pages', () => {
     expect(items[1].classes()).toContain('toc-level-3');
     expect(wrapper.find('#heading-1').exists()).toBe(true);
 
-    const mobileItems = wrapper.findAll('.toc-mobile-list li');
-    expect(mobileItems).toHaveLength(2);
-    expect(mobileItems[0].text()).toBe('一级标题');
-    expect(mobileItems[1].classes()).toContain('toc-mobile-level-3');
-    expect(mobileItems[0].find('a').attributes('href')).toBe('#heading-1');
-    expect(wrapper.find('.post-toc-mobile .toc-mobile-list').exists()).toBe(true);
-    expect(wrapper.find('.post-toc-mobile .toc-mobile-empty').exists()).toBe(false);
+    const scrollIntoView = vi.fn();
+    const originalScrollIntoView = HTMLElement.prototype.scrollIntoView;
+    HTMLElement.prototype.scrollIntoView = scrollIntoView;
 
-    const details = wrapper.get('.post-toc-mobile').element as HTMLDetailsElement;
-    details.open = true;
-    await wrapper.get('.toc-mobile-list a').trigger('click');
-    expect(details.open).toBe(false);
+    const tab = wrapper.get('.post-toc-tab');
+    await tab.trigger('click');
+    expect(tab.attributes('aria-expanded')).toBe('true');
+    expect(document.body.style.overflow).toBe('hidden');
 
+    const sheet = document.body.querySelector('.toc-sheet');
+    expect(sheet).not.toBeNull();
+    expect(sheet?.querySelector('.toc-sheet-empty')).toBeNull();
+    const sheetItems = sheet?.querySelectorAll('.toc-sheet-list li') ?? [];
+    expect(sheetItems).toHaveLength(2);
+    expect(sheetItems[0].textContent).toBe('一级标题');
+    expect(sheetItems[1].classList.contains('toc-sheet-level-3')).toBe(true);
+    const firstLink = sheet?.querySelector('.toc-sheet-list a') as HTMLAnchorElement;
+    expect(firstLink.getAttribute('href')).toBe('#heading-1');
+
+    firstLink.click();
+    await vi.waitFor(() => {
+      expect(document.body.querySelector('.toc-overlay')).toBeNull();
+    });
+    expect(tab.attributes('aria-expanded')).toBe('false');
+    expect(document.body.style.overflow).toBe('');
+    expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' });
+    expect(window.location.hash).toBe('#heading-1');
+
+    HTMLElement.prototype.scrollIntoView = originalScrollIntoView;
+    window.history.replaceState({}, '', '/');
     wrapper.unmount();
     vi.doUnmock('../content/posts');
   });

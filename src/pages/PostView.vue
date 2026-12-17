@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref, watchEffect } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref, watchEffect } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import { marked } from 'marked';
 import { useLanguage } from '../composables/useLanguage';
@@ -11,11 +11,74 @@ const { t, formatDate } = useLanguage();
 
 const slug = computed(() => String(route.params.slug ?? ''));
 const post = computed(() => posts.find((p) => p.slug === slug.value));
-const mobileTocEl = ref<HTMLDetailsElement | null>(null);
 
-function closeMobileToc(): void {
-  if (mobileTocEl.value) {
-    mobileTocEl.value.open = false;
+const tocOpen = ref(false);
+let savedBodyOverflow: string | null = null;
+
+function prefersReducedMotion(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return false;
+  }
+  try {
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  } catch {
+    return false;
+  }
+}
+
+function lockBodyScroll(): void {
+  if (savedBodyOverflow === null) {
+    savedBodyOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+  }
+}
+
+function unlockBodyScroll(): void {
+  if (savedBodyOverflow !== null) {
+    document.body.style.overflow = savedBodyOverflow;
+    savedBodyOverflow = null;
+  }
+}
+
+function openToc(): void {
+  tocOpen.value = true;
+  lockBodyScroll();
+}
+
+function closeToc(): void {
+  tocOpen.value = false;
+  unlockBodyScroll();
+}
+
+function jumpToHeading(event: MouseEvent, id: string): void {
+  event.preventDefault();
+  closeToc();
+  void nextTick(() => {
+    const target = document.getElementById(id);
+    if (!target) {
+      return;
+    }
+    if (typeof target.scrollIntoView === 'function') {
+      target.scrollIntoView({
+        behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+        block: 'start',
+      });
+    }
+    window.history.replaceState(null, '', '#' + id);
+  });
+}
+
+function handleKeydown(event: KeyboardEvent): void {
+  if (event.key === 'Escape' && tocOpen.value) {
+    closeToc();
+  }
+}
+
+let desktopQuery: MediaQueryList | null = null;
+
+function handleDesktopChange(event: MediaQueryListEvent): void {
+  if (event.matches && tocOpen.value) {
+    closeToc();
   }
 }
 
@@ -33,7 +96,29 @@ watchEffect(() => {
   document.title = post.value ? `${post.value.title} · ${site.title}` : site.title;
 });
 
+onMounted(() => {
+  window.addEventListener('keydown', handleKeydown);
+  if (typeof window.matchMedia === 'function') {
+    desktopQuery = window.matchMedia('(min-width: 861px)');
+    if (typeof desktopQuery.addEventListener === 'function') {
+      desktopQuery.addEventListener('change', handleDesktopChange);
+    } else if (typeof desktopQuery.addListener === 'function') {
+      desktopQuery.addListener(handleDesktopChange);
+    }
+  }
+});
+
 onUnmounted(() => {
+  window.removeEventListener('keydown', handleKeydown);
+  if (desktopQuery) {
+    if (typeof desktopQuery.removeEventListener === 'function') {
+      desktopQuery.removeEventListener('change', handleDesktopChange);
+    } else if (typeof desktopQuery.removeListener === 'function') {
+      desktopQuery.removeListener(handleDesktopChange);
+    }
+    desktopQuery = null;
+  }
+  closeToc();
   document.title = site.title;
 });
 </script>
@@ -41,6 +126,16 @@ onUnmounted(() => {
 <template>
   <div>
     <div v-if="post" class="post-layout">
+      <button
+        type="button"
+        class="post-toc-tab"
+        :aria-label="t('toc.title')"
+        :aria-expanded="tocOpen"
+        aria-controls="post-toc-sheet"
+        @click="openToc"
+      >
+        {{ t('toc.open') }}
+      </button>
       <article class="prose post-article">
         <p class="back">
           <RouterLink to="/blog">← {{ t('post.back') }}</RouterLink>
@@ -49,38 +144,6 @@ onUnmounted(() => {
         <p class="post-meta">
           {{ formatDate(post.date) }} · {{ post.readingMinutes }} {{ t('post.minRead') }}
         </p>
-        <details ref="mobileTocEl" class="post-toc-mobile">
-          <summary class="toc-mobile-summary">
-            <span>{{ t('toc.title') }}</span>
-            <svg
-              class="toc-mobile-chevron"
-              viewBox="0 0 16 16"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.5"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="m4 6 4 4 4-4" />
-            </svg>
-          </summary>
-          <div class="toc-mobile-body">
-            <ul v-if="rendered.outline.length > 0" class="toc-mobile-list">
-              <li
-                v-for="item in rendered.outline"
-                :key="item.id"
-                :class="{
-                  'toc-mobile-level-3': item.level === 3,
-                  'toc-mobile-level-4': item.level === 4,
-                }"
-              >
-                <a :href="'#' + item.id" @click="closeMobileToc">{{ item.text }}</a>
-              </li>
-            </ul>
-            <p v-else class="toc-mobile-empty">{{ t('toc.empty') }}</p>
-          </div>
-        </details>
         <div class="post-body" v-html="rendered.html"></div>
       </article>
       <aside class="post-toc" :aria-label="t('toc.title')">
@@ -102,6 +165,56 @@ onUnmounted(() => {
       <h1 class="page-title">{{ t('notFound.title') }}</h1>
       <p><RouterLink to="/">{{ t('notFound.back') }}</RouterLink></p>
     </div>
+
+    <Teleport to="body">
+      <Transition name="toc-sheet">
+        <div v-if="tocOpen" class="toc-overlay" @click.self="closeToc">
+          <div
+            id="post-toc-sheet"
+            class="toc-sheet"
+            role="dialog"
+            aria-modal="true"
+            :aria-label="t('toc.title')"
+          >
+            <div class="toc-sheet-head">
+              <h2 class="toc-sheet-title">{{ t('toc.title') }}</h2>
+              <button
+                type="button"
+                class="toc-sheet-close"
+                :aria-label="t('toc.close')"
+                @click="closeToc"
+              >
+                <svg
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                  aria-hidden="true"
+                >
+                  <path d="m4 4 8 8M12 4l-8 8" />
+                </svg>
+              </button>
+            </div>
+            <div class="toc-sheet-body">
+              <ul v-if="rendered.outline.length > 0" class="toc-sheet-list">
+                <li
+                  v-for="item in rendered.outline"
+                  :key="item.id"
+                  :class="{
+                    'toc-sheet-level-3': item.level === 3,
+                    'toc-sheet-level-4': item.level === 4,
+                  }"
+                >
+                  <a :href="'#' + item.id" @click="jumpToHeading($event, item.id)">{{ item.text }}</a>
+                </li>
+              </ul>
+              <p v-else class="toc-sheet-empty">{{ t('toc.empty') }}</p>
+            </div>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
   </div>
 </template>
 
@@ -166,89 +279,142 @@ onUnmounted(() => {
   color: var(--muted);
 }
 
-.post-toc-mobile {
+.post-toc-tab {
   display: none;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--bg-elev);
-  margin: 0 0 24px;
 }
 
-.toc-mobile-summary {
+.toc-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  align-items: flex-end;
+  background: rgba(8, 9, 12, 0.45);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+.toc-sheet {
+  width: 100%;
+  height: 50vh;
+  max-height: 50vh;
+  background: var(--bg-elev);
+  border-top: 1px solid var(--border);
+  border-radius: 16px 16px 0 0;
+  box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.3);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.toc-sheet-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  min-height: 44px;
-  padding: 12px 14px;
-  cursor: pointer;
-  list-style: none;
-  font-size: 14px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.toc-sheet-title {
+  margin: 0;
+  font-size: 15px;
   font-weight: 600;
-  line-height: 1.4;
   color: var(--text-strong);
 }
 
-.toc-mobile-summary::-webkit-details-marker {
-  display: none;
-}
-
-.toc-mobile-chevron {
-  flex: none;
-  width: 16px;
-  height: 16px;
+.toc-sheet-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
   color: var(--muted);
-  transition: transform 0.2s ease;
+  background: transparent;
 }
 
-.post-toc-mobile[open] .toc-mobile-chevron {
-  transform: rotate(180deg);
+.toc-sheet-close:hover {
+  color: var(--text-strong);
+  border-color: var(--accent);
 }
 
-.toc-mobile-body {
-  padding: 10px 14px 14px;
-  border-top: 1px solid var(--border);
+.toc-sheet-close svg {
+  width: 14px;
+  height: 14px;
 }
 
-.toc-mobile-list {
+.toc-sheet-body {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 12px 20px calc(20px + env(safe-area-inset-bottom));
+}
+
+.toc-sheet-list {
   list-style: none;
   margin: 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  font-size: 13px;
+  gap: 10px;
+  font-size: 14px;
   line-height: 1.5;
 }
 
-.toc-mobile-list li {
-  margin: 0;
-}
-
-.toc-mobile-list a {
+.toc-sheet-list a {
   display: block;
-  color: var(--muted);
+  padding: 4px 0;
+  color: var(--text);
   text-decoration: none;
   overflow-wrap: anywhere;
 }
 
-.toc-mobile-list a:hover,
-.toc-mobile-list a:active {
+.toc-sheet-list a:hover,
+.toc-sheet-list a:active {
   color: var(--accent);
 }
 
-.toc-mobile-level-3 {
-  padding-left: 12px;
+.toc-sheet-level-3 {
+  padding-left: 14px;
 }
 
-.toc-mobile-level-4 {
-  padding-left: 24px;
+.toc-sheet-level-4 {
+  padding-left: 28px;
 }
 
-.toc-mobile-empty {
+.toc-sheet-empty {
   margin: 0;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--muted);
+}
+
+.toc-sheet-enter-active,
+.toc-sheet-leave-active {
+  transition: opacity 0.2s ease;
+}
+
+.toc-sheet-enter-active .toc-sheet,
+.toc-sheet-leave-active .toc-sheet {
+  transition: transform 0.25s ease;
+}
+
+.toc-sheet-enter-from,
+.toc-sheet-leave-to {
+  opacity: 0;
+}
+
+.toc-sheet-enter-from .toc-sheet,
+.toc-sheet-leave-to .toc-sheet {
+  transform: translateY(100%);
+}
+
+@media (min-width: 861px) {
+  .toc-overlay {
+    display: none;
+  }
 }
 
 .back {
@@ -281,9 +447,28 @@ onUnmounted(() => {
     display: none;
   }
 
-  .post-toc-mobile {
-    display: block;
-    margin: 0 0 24px;
+  .post-toc-tab {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    position: fixed;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 40;
+    writing-mode: vertical-rl;
+    text-orientation: mixed;
+    padding: 14px 8px;
+    border-radius: 10px 0 0 10px;
+    border: 1px solid var(--border);
+    border-right: none;
+    background: var(--bg-elev);
+    color: var(--text-strong);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 2px;
+    line-height: 1;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
   }
 }
 
@@ -291,14 +476,13 @@ onUnmounted(() => {
   .post-meta {
     margin: -6px 0 18px;
   }
-
-  .post-toc-mobile {
-    margin: 0 0 20px;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .toc-mobile-chevron {
+  .toc-sheet-enter-active,
+  .toc-sheet-leave-active,
+  .toc-sheet-enter-active .toc-sheet,
+  .toc-sheet-leave-active .toc-sheet {
     transition: none;
   }
 }
